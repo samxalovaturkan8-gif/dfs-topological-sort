@@ -4,6 +4,10 @@ An interactive web-based educational project that demonstrates
 Depth-First Search (DFS), cycle detection, and topological sorting
 through a university course prerequisite system.
 
+## Live Demo
+
+[▶ Explore the Interactive Presentation](https://dfs-topological-sort.vercel.app/)
+
 ## Overview
 
 How can university courses be arranged so that every prerequisite
