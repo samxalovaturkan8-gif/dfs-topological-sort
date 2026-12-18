@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- AI-assisted development: presentation markup, complexity analysis and file separation. -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DFS &amp; Topological Sort — Topic 22</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <button class="ib" id="menu-toggle" type="button" aria-label="Toggle section menu">☰ 17 Sections</button>
+      <strong>DFS &amp; Topological Sort</strong><small>ALGORITHM WORKSPACE</small>
+    </div>
+    <div class="sp"></div>
+    <button class="ib" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">☀ / ☾</button>
+    <button class="ib" id="n-home" type="button">Home</button>
+    <button class="ib" id="n-full" type="button">Fullscreen</button>
+  </header>
+  <aside id="sidebar" aria-label="Presentation sections">
+    <div class="side-head">Course contents · 17 sections</div><nav id="side-list"></nav>
+  </aside>
+  <main id="main">
+    <!-- 01. Title -->
+    <section class="slide" id="s-title" data-title="Title">
+      <div class="cols w">
+        <div>
+          <p class="muted">Data Structures and Algorithms &middot; Topic 22</p>
+          <h1>Depth-First Search <span>&amp; Topological Sort</span></h1>
+          <p class="sub">From Course Dependencies to a Valid Study Order</p>
+          <p class="author">Turkan Shamkhalova</p>
+          <div class="ctl">
+            <button type="button" data-go="s-problem">Start Presentation</button>
+            <button type="button" class="s" data-go="s-lab">Jump to Laboratory</button>
+          </div>
+        </div>
+        <div class="graph-panel">
+          <div class="live">Live DFS · 7 courses <button class="ib" id="toggle-live">Pause</button></div><svg id="hero-graph" viewBox="0 -20 900 500" role="img" aria-label="Prerequisite graph of seven university courses"></svg><div id="trace">Active path</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. The Real-World Problem -->
+    <section class="slide" id="s-problem" data-title="The Problem" hidden>
+      <h2>Can you take Machine Learning before Programming and Linear Algebra?</h2>
+      <div class="cols">
+        <div>
+          <p>A <b>prerequisite</b> is a course you must finish before taking another. Machine Learning requires Linear Algebra, Probability &amp; Statistics, and Algorithms; Algorithms requires Data Structures, and so on.</p>
+          <ul>
+            <li><b>Random orders fail:</b> starting with Machine Learning leaves you without the required foundation.</li>
+            <li><b>Independent courses create flexibility:</b> Linear Algebra and Intro to Programming do not depend on each other, so multiple valid schedules exist.</li>
+            <li><b>Contradictory rules fail completely:</b> if Course X requires Course Y and Course Y requires Course X, no valid schedule exists.</li>
+          </ul>
+          <p>Our goal is an algorithm that produces a valid study sequence when one exists, or proves that contradictory prerequisites make ordering impossible. The seven courses on the right serve as a simplified educational example throughout this presentation.</p>
+        </div>
+        <div class="panel k">
+          <h3>The Seven University Courses</h3>
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Course</th><th>Prerequisites</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>A</td><td>Introduction to Programming</td><td>&ndash;</td></tr>
+              <tr><td>B</td><td>Discrete Mathematics</td><td>&ndash;</td></tr>
+              <tr><td>C</td><td>Linear Algebra</td><td>&ndash;</td></tr>
+              <tr><td>D</td><td>Data Structures</td><td>A, B</td></tr>
+              <tr><td>E</td><td>Algorithms</td><td>D</td></tr>
+              <tr><td>F</td><td>Probability and Statistics</td><td>B</td></tr>
+              <tr><td>G</td><td>Machine Learning</td><td>C, E, F</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. Graph Fundamentals -->
+    <section class="slide" id="s-graphs" data-title="Graph Fundamentals" hidden>
+      <h2>Graph Fundamentals &amp; Adjacency Lists</h2>
+      <div class="cols">
+        <div>
+          <p>Mathematically, a graph is written as <code>G = (V, E)</code>, where <b>V</b> is a set of <b>vertices</b> (courses) and <b>E</b> is a collection of <b>edges</b> (connections) .</p>
+          <ul>
+            <li><b>Directed edge <code>(u, v)</code>:</b> an ordered connection from origin <code>u</code> to destination <code>v</code>.</li>
+            <li><b>Neighbour:</b> vertex <code>v</code> is an outgoing neighbour of <code>u</code> if edge <code>u &rarr; v</code> exists.</li>
+            <li><b>Path:</b> a sequence of vertices connected along edges; a <b>cycle</b> returns to its starting vertex .</li>
+            <li><b>Adjacency list:</b> each vertex stores a list of its outgoing neighbours, supporting efficient traversal in <code>&Theta;(V + E)</code> time .</li>
+          </ul>
+          <h3>Adjacency List (7 vertices, 7 edges)</h3>
+          <pre>A: [D]   B: [D, F]   C: [G]   D: [E]
+E: [G]   F: [G]      G: []</pre>
+        </div>
+        <div class="graph-panel">
+          <h3>Course Graph Correspondence</h3>
+          <svg id="g-fund" viewBox="0 -20 900 500" role="img" aria-label="Directed prerequisite graph corresponding to the adjacency list"></svg>
+          <p class="muted">Edges: A&rarr;D, B&rarr;D, B&rarr;F, D&rarr;E, C&rarr;G, E&rarr;G, F&rarr;G.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04. Understanding Directed Graphs and DAGs -->
+    <section class="slide" id="s-dags" data-title="Directed Graphs &amp; DAGs" hidden>
+      <h2>Directed Graphs and DAGs</h2>
+      <p class="panel k"><b>Fixed Edge Convention:</b> Throughout this entire project, <code>A &rarr; B</code> means course <b>A must be completed before course B</b>.</p>
+      <div class="cols">
+        <div class="panel">
+          <h3>Directed Acyclic Graph (DAG)</h3>
+          <p class="muted">In an <b>undirected</b> graph, edges are symmetric. In a <b>directed</b> graph, order matters. A <b>DAG</b> has no directed cycles, making it ideal for prerequisites .</p>
+          <svg id="g-dag" viewBox="0 -20 900 500" role="img" aria-label="Acyclic prerequisite graph (DAG)"></svg>
+        </div>
+        <div class="panel r">
+          <h3>Cyclic Directed Graph (<code>G &rarr; D</code> Added)</h3>
+          <p class="muted">If Machine Learning becomes a prerequisite for Data Structures, <code>D &rarr; E &rarr; G &rarr; D</code> forms a directed cycle. No valid study order exists.</p>
+          <svg id="g-cyc" viewBox="0 -20 900 500" role="img" aria-label="Cyclic directed graph with cycle D to E to G to D highlighted in red"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05. Depth-First Search -->
+    <section class="slide" id="s-dfs" data-title="Depth-First Search" hidden>
+      <h2>Depth-First Search (DFS)</h2>
+      <div class="cols">
+        <div>
+          <p>DFS explores a graph like a person walking through a maze with a ball of string and paint : start at a vertex, follow an unexplored edge deeper until hitting a dead end, then return to try remaining branches. Marking visited vertices avoids repeated work, and an outer loop starts new DFS trees if the graph is disconnected.</p>
+          <ul>
+            <li><b>Discovery order:</b> when DFS first enters each vertex. Full example: <code>A, D, E, G, B, F, C</code>.</li>
+            <li><b>Finishing order:</b> when all outgoing neighbours are done. Full example: <code>G, E, D, A, F, B, C</code>.</li>
+          </ul>
+          <pre>DFS(u):
+  mark u visited
+  for each neighbour v of u:
+    if v not visited:
+      DFS(v)
+  # u finishes here</pre>
+        </div>
+        <div class="graph-panel">
+          <h3>Mini DFS Demo (Subset: A, B, D, E, G)</h3>
+          <svg id="dfs-mini-svg" viewBox="0 0 760 320" role="img" aria-label="Animated DFS mini demonstration"></svg>
+          <div class="ctl">
+            <button type="button" id="m-step">Step</button>
+            <button type="button" id="m-play" class="s">Play</button>
+            <button type="button" id="m-reset" class="s">Reset</button>
+            <button type="button" class="s" data-go="s-lab">Full 7-Course Lab</button>
+          </div>
+          <p id="m-msg" class="muted" aria-live="polite">Press Step to watch DFS plunge deep before finishing.</p>
+          <dl class="stat">
+            <dt>Discovery</dt><dd id="m-disc"></dd>
+            <dt>Finishing</dt><dd id="m-fin"></dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06. Recursion, Stack and Backtracking -->
+    <section class="slide" id="s-stack" data-title="Recursion, Stack &amp; Backtracking" hidden>
+      <h2>Recursion, the Call Stack &amp; Backtracking</h2>
+      <div class="cols">
+        <div>
+          <p>Each recursive call to <code>visit(u)</code> pushes a frame onto the <b>call stack</b>, a Last-In-First-Out (LIFO) structure . When a vertex has no unexplored neighbours, its frame is popped and execution resumes in the caller. Returning from a dead end to explore alternative branches is <b>backtracking</b> .</p>
+          <p><b>Recursive vs. Iterative DFS:</b> Recursion uses Python's built-in call stack; iterative DFS uses an explicit <code>stack</code> of <code>(vertex, neighbour_iterator)</code> pairs to achieve identical LIFO behaviour.</p>
+          <div class="ctl">
+            <button type="button" id="st-step-btn">Next Stack Step</button>
+            <button type="button" id="st-play-btn" class="s">Play Branch</button>
+            <button type="button" id="st-reset-btn" class="s">Reset</button>
+          </div>
+          <p id="st-demo-msg" class="muted" aria-live="polite">Step through the first branch (A &rarr; D &rarr; E &rarr; G) to watch the stack grow and shrink.</p>
+        </div>
+        <div class="panel k">
+          <h3>Synchronized Stack Trace (First Branch)</h3>
+          <dl class="stat">
+            <dt>Operation</dt><dd id="st-demo-op">Ready</dd>
+            <dt>Current Vertex</dt><dd id="st-demo-cur">&ndash;</dd>
+            <dt>Call Stack (Top First)</dt><dd id="st-demo-stack"><span class="muted">empty</span></dd>
+            <dt>Finished List</dt><dd id="st-demo-fin"><span class="muted">empty</span></dd>
+          </dl>
+          <pre id="st-demo-trace">push A   stack: [A]
+push D   stack: [A, D]
+push E   stack: [A, D, E]
+push G   stack: [A, D, E, G]
+pop  G   stack: [A, D, E]      (G finished)
+pop  E   stack: [A, D]         (E finished)
+pop  D   stack: [A]            (D finished)
+pop  A   stack: []             (A finished)</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07. Cycle Detection -->
+    <section class="slide" id="s-cycle" data-title="Cycle Detection" hidden>
+      <h2>Directed Cycle Detection: Three States</h2>
+      <div class="cols">
+        <div>
+          <table>
+            <thead><tr><th>State</th><th>Symbol</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>WHITE</td><td>&#9675;</td><td>Unvisited vertex</td></tr>
+              <tr><td>GRAY</td><td>&#9680;</td><td>Active on the current recursion path</td></tr>
+              <tr><td>BLACK</td><td>&#9679;</td><td>Completely explored and finished</td></tr>
+            </tbody>
+          </table>
+          <ul>
+            <li><b>Why a simple <code>visited</code> set is not enough:</b> it cannot distinguish an ancestor still on the active path (GRAY) from an already-finished vertex (BLACK).</li>
+            <li><b>Edge to GRAY (back edge):</b> closes a directed cycle <code>v &rarr; &hellip; &rarr; u &rarr; v</code>, making topological ordering impossible .</li>
+            <li><b>Edge to BLACK:</b> safe! Just a shared dependency (e.g., <code>F &rarr; G</code> after <code>E &rarr; G</code>).</li>
+          </ul>
+        </div>
+        <div class="panel r">
+          <h3>Interactive Acyclic vs. Cyclic Comparison</h3>
+          <p id="cyc-comp-text">Comparing <b>F &rarr; G (BLACK)</b> in the DAG against <b>G &rarr; D (GRAY)</b> when a cycle exists.</p>
+          <svg id="cyc-comp-svg" viewBox="0 -20 900 500" role="img" aria-label="Interactive comparison of BLACK shared dependency vs GRAY back edge"></svg>
+          <div class="ctl">
+            <button type="button" id="cyc-toggle" class="s">Show Cyclic Case (G &rarr; D)</button>
+            <button type="button" data-lab-cycle="1">Run Cycle in Lab</button>
+            <button type="button" class="s" data-lab-cycle="0">Run DAG in Lab</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08. Topological Sorting -->
+    <section class="slide" id="s-topo" data-title="Topological Sorting" hidden>
+      <h2>Topological Sorting</h2>
+      <div class="cols">
+        <div>
+          <p><b>Definition:</b> A topological ordering of a directed graph lists all vertices such that for every directed edge <code>u &rarr; v</code>, vertex <code>u</code> appears before <code>v</code>. Such an ordering exists if and only if the graph is acyclic (a DAG) , and multiple valid orderings may exist.</p>
+          <p><b>DFS Algorithm:</b> Run DFS to record vertices in finishing order, then reverse the finishing list .</p>
+          <p><b>Intuitive Correctness Proof:</b> Consider any edge <code>u &rarr; v</code> in a DAG. When DFS explores <code>u &rarr; v</code>, <code>v</code> cannot be GRAY (or a cycle exists). Whether <code>v</code> is WHITE (visited inside <code>u</code>'s call) or already BLACK, <code>v</code> always finishes before <code>u</code>. Reversing the finishing list therefore places <code>u</code> before <code>v</code>.</p>
+          <p class="muted">Why discovery order fails: <code>D</code> is discovered before <code>B</code>, even though <code>B &rarr; D</code> requires <code>B</code> first. Adding vertices before exploring neighbours would reverse into an invalid order too.</p>
+        </div>
+        <div class="panel k chain" id="chain"></div>
+      </div>
+    </section>
+
+    <!-- 09. Step-by-Step Worked Example -->
+    <section class="slide" id="s-example" data-title="Worked Example" hidden>
+      <h2>Step-by-Step Worked Example</h2>
+      <p>DFS follows the input order. Here the keys are already <code>A&ndash;G</code> and B lists D before F. These choices produce three distinct sequences:</p>
+      <div class="cols">
+        <div class="panel">
+          <ul>
+            <li><b>Discovery order:</b> <code>A, D, E, G, B, F, C</code></li>
+            <li><b>Finishing order:</b> <code>G, E, D, A, F, B, C</code></li>
+            <li><b>Reversed (valid study order):</b> <code>C, B, F, A, D, E, G</code></li>
+          </ul>
+          <p class="muted">Tree 1 explores <code>A &rarr; D &rarr; E &rarr; G</code> and finishes <code>G, E, D, A</code>. Tree 2 starts at <code>B</code>, skips BLACK <code>D</code>, visits <code>F</code>, skips BLACK <code>G</code>, and finishes <code>F, B</code>. Tree 3 visits <code>C</code> and finishes <code>C</code>.</p>
+        </div>
+        <div class="panel k">
+          <h3>Every Operation Recorded</h3>
+          <p>All 52 operations generated by the real algorithm are recorded in the complete trace below, synchronized with the <button type="button" class="ib" data-go="s-lab">Interactive Laboratory</button>.</p>
+          <p class="muted">Columns show Step #, Current Vertex, Edge, Action, Active Call Stack, Vertex States (W/G/B), and Finishing List.</p>
+        </div>
+      </div>
+      <div class="scroll worked-wrap">
+        <table id="worked-log">
+          <thead><tr><th>#</th><th>Vertex</th><th>Edge</th><th>Action</th><th>Stack</th><th>States</th><th>Finished</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 10. Interactive Algorithm Laboratory -->
+    <section class="slide" id="s-lab" data-title="Interactive Laboratory" hidden>
+      <h2>Interactive Algorithm Laboratory</h2>
+      <div class="cols w">
+        <div>
+          <svg id="lab-svg" viewBox="0 -20 900 500" role="img" aria-label="Interactive prerequisite graph"></svg>
+          <div class="legend">
+            <span>&#9675; WHITE unvisited</span>
+            <span style="color:var(--act)">&#9680; GRAY active (dashed)</span>
+            <span style="color:var(--ok)">&#9679; BLACK done</span>
+            <span style="color:var(--act)">amber edge: examined</span>
+            <span style="color:var(--ok)">green edge: DFS tree</span>
+            <span style="color:var(--bad)">red: cycle</span>
+          </div>
+          <div class="ctl">
+            <button type="button" id="b-start">Start</button>
+            <button type="button" id="b-prev" class="s">Previous Step</button>
+            <button type="button" id="b-next" class="s">Next Step</button>
+            <button type="button" id="b-play">Play</button>
+            <button type="button" id="b-reset" class="s">Reset</button>
+            <label>Speed <input type="range" id="speed" min="1" max="10" value="5" aria-label="Animation speed"></label>
+            <button type="button" id="b-cyc" class="w">Add Cycle (G &rarr; D)</button>
+          </div>
+          <div id="explain" aria-live="polite"></div>
+          <div id="lab-msg" class="msg" role="status"></div>
+        </div>
+        <div>
+          <dl class="stat">
+            <dt>Step</dt><dd id="st-step"></dd>
+            <dt>Current vertex</dt><dd id="st-cur"></dd>
+            <dt>Operation</dt><dd id="st-op"></dd>
+            <dt>Call stack · LIFO (top first)</dt><dd id="st-stack"></dd>
+            <dt>Unvisited (WHITE)</dt><dd id="st-white"></dd>
+            <dt>Active (GRAY)</dt><dd id="st-gray"></dd>
+            <dt>Completed (BLACK)</dt><dd id="st-black"></dd>
+            <dt>Finishing list</dt><dd id="st-fin"></dd>
+            <dt>Final ordering</dt><dd id="st-final"></dd>
+          </dl>
+          <h3>Pseudocode</h3>
+          <ul id="pseudo"></ul>
+        </div>
+      </div>
+
+      <!-- Optional Enhancement: Interactive Study-Order Validator -->
+      <div class="panel k validator-box">
+        <h3>Test Your Own Study Order (Interactive Validator)</h3>
+        <p class="muted">Click the courses below in the order you would study them, then check whether every prerequisite rule is satisfied:</p>
+        <div class="ctl" id="val-pool"></div>
+        <div class="stat"><span class="muted">Your order:</span> <span id="val-seq"><span class="muted">click courses above to build a 7-course sequence</span></span></div>
+        <div class="ctl">
+          <button type="button" id="val-check">Check My Order</button>
+          <button type="button" id="val-undo" class="s">Undo</button>
+          <button type="button" id="val-clear" class="s">Clear</button>
+          <button type="button" id="val-try-disc" class="s">Try Discovery Order (Invalid)</button>
+          <button type="button" id="val-try-alt" class="s">Try Alternative Valid Order</button>
+        </div>
+        <div id="val-msg" class="msg" role="status"></div>
+      </div>
+
+      <details>
+        <summary>Full step log (all operations in current mode)</summary>
+        <div class="scroll"><table id="log"><thead><tr><th>#</th><th>Vertex</th><th>Edge</th><th>Action</th><th>Stack</th><th>States</th><th>Finished</th></tr></thead><tbody></tbody></table></div>
+      </details>
+    </section>
+
+    <!-- 11. Python Implementation -->
+    <section class="slide" id="s-py" data-title="Python Implementation" hidden>
+      <h2>Python 3 Implementation</h2>
+      <div class="cols w">
+        <pre id="py-code"># AI-assisted revision: input order, DFS comments, and test checks.
+# Edge convention: A -&gt; B means course A must be completed BEFORE course B.
+
+WHITE = 0
+GRAY = 1
+BLACK = 2
+
+
+class CycleError(Exception):
+    """Raised when a cycle is found in the graph."""
+    pass
+
+
+def topological_sort(graph):
+
+    # Python 3.7+ dictionaries preserve insertion order.
+    # Keep input order and include courses listed only as neighbours.
+    state = dict.fromkeys(graph, WHITE)
+    for neighbours in graph.values():
+        for vertex in neighbours:
+            state[vertex] = WHITE
+
+    result = []
+    current_path = []
+
+    def dfs(vertex):
+
+        # GRAY means the vertex is currently being explored
+        state[vertex] = GRAY
+        current_path.append(vertex)
+
+        for neighbour in graph.get(vertex, []):
+
+            # A GRAY neighbour is already on the current DFS path.
+            # Therefore, reaching it again means a directed cycle exists.
+            if state[neighbour] == GRAY:
+
+                start = current_path.index(neighbour)
+                cycle = current_path[start:] + [neighbour]
+
+                raise CycleError(
+                    "Cycle detected: " + " -&gt; ".join(cycle)
+                )
+
+            # Explore neighbours that have not been visited yet
+            elif state[neighbour] == WHITE:
+                dfs(neighbour)
+
+        current_path.pop()
+
+        # BLACK means all neighbours have been completely explored
+        state[vertex] = BLACK
+
+        # For u -&gt; v, v finishes before u in a DAG.
+        # Reversing the finishing list puts each prerequisite first.
+        result.append(vertex)
+
+    # Only values change during DFS. All keys are already present.
+    # Start a new DFS tree for every remaining WHITE vertex.
+    for vertex in state:
+
+        if state[vertex] == WHITE:
+            dfs(vertex)
+
+    return result[::-1]
+
+
+def is_valid_order(graph, order):
+
+    # Collect all vertices
+    vertices = set(graph)
+
+    for neighbours in graph.values():
+        for vertex in neighbours:
+            vertices.add(vertex)
+
+    # Check that every vertex appears exactly once
+    if len(order) != len(vertices):
+        return False
+
+    if set(order) != vertices:
+        return False
+
+    # Store the position of each vertex
+    positions = {}
+
+    for index, vertex in enumerate(order):
+        positions[vertex] = index
+
+    # Check that every vertex comes before its neighbours
+    for vertex in graph:
+        for neighbour in graph[vertex]:
+
+            if positions[vertex] &gt;= positions[neighbour]:
+                return False
+
+    return True
+
+
+if __name__ == "__main__":
+
+    # Test 1: Normal graph
+    courses = {
+        "A": ["D"],
+        "B": ["D", "F"],
+        "C": ["G"],
+        "D": ["E"],
+        "E": ["G"],
+        "F": ["G"],
+        "G": []
+    }
+
+    try:
+        order = topological_sort(courses)
+
+        print("Topological order:", order)
+        print("Is valid:", is_valid_order(courses, order))
+
+    except CycleError as error:
+        print(error)
+
+    # Test 2: Cycle detection
+    courses["G"] = ["D"]
+
+    try:
+        topological_sort(courses)
+
+    except CycleError as error:
+        print(error)
+
+    # Test 3: Empty graph
+    print("Empty graph:", topological_sort({}))
+
+    # Test 4: Self-loop
+    try:
+        topological_sort({"A": ["A"]})
+
+    except CycleError as error:
+        print(error)
+
+    # Test 5: Neighbour-only vertex
+    graph = {"A": ["B"]}
+
+    print("Neighbour-only vertex:", topological_sort(graph))</pre>
+        <div>
+          <h3>Verified Sample Run</h3>
+          <pre>Topological order: ['C', 'B', 'F', 'A', 'D', 'E', 'G']
+Is valid: True
+Cycle detected: D -&gt; E -&gt; G -&gt; D
+Empty graph: []
+Cycle detected: A -&gt; A
+Neighbour-only vertex: ['A', 'B']</pre>
+          <ul>
+            <li><code>state</code>: maps each vertex to <code>WHITE</code>, <code>GRAY</code>, or <code>BLACK</code>.</li>
+            <li><code>current_path</code>: tracks the active recursion path to slice and report exact cycles.</li>
+            <li><code>result</code>: collects finishing order; <code>result[::-1]</code> returns the topological sort.</li>
+            <li><code>is_valid_order()</code>: verifies completeness and checks <code>positions[u] &lt; positions[v]</code> for every edge.</li>
+          </ul>
+          <p class="panel"><b>Recursion depth note:</b> Check the current limit with <code>sys.getrecursionlimit()</code>. A dependency chain exceeding that depth raises <code>RecursionError</code>; an iterative DFS with an explicit stack avoids this limit.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12. Complexity Analysis -->
+    <section class="slide" id="s-cx" data-title="Complexity Analysis" hidden>
+      <h2>Time and Space Complexity Analysis</h2>
+      <p>These bounds describe the Python implementation with constant-time dictionary operations on average. &Theta; gives a tight bound and implies the same Big-O upper bound. Let <b>V</b> = number of vertices and <b>E</b> = number of directed edges (adjacency-list input). In our seven-course example, <code>V = 7</code> and <code>E = 7</code>, so a full run performs roughly <code>7 + 7 = 14</code> vertex/edge visits plus reversing 7 elements.</p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Algorithm</th><th>Time Best</th><th>Time Average</th><th>Time Worst</th><th>Aux. Space Best</th><th>Aux. Space Avg</th><th>Aux. Space Worst</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Full DFS traversal</td><td>&Theta;(V + E)</td><td>&Theta;(V + E)</td><td>&Theta;(V + E)</td><td>&Theta;(V)</td><td>&Theta;(V)</td><td>&Theta;(V)</td></tr>
+            <tr><td>Cycle detection including setup</td><td>&Theta;(V + E)</td><td>&Theta;(V + E)</td><td>&Theta;(V + E)</td><td>&Theta;(V)</td><td>&Theta;(V)</td><td>&Theta;(V)</td></tr>
+            <tr><td>DFS topological sort</td><td>&Theta;(V + E)</td><td>&Theta;(V + E)</td><td>&Theta;(V + E)</td><td>&Theta;(V)</td><td>&Theta;(V)</td><td>&Theta;(V)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cols">
+        <div>
+          <ul>
+            <li><b>Why &Theta;(V + E):</b> No sorting is needed. In a full traversal, each vertex is entered once (<code>&Theta;(V)</code>), each directed edge is examined once from its origin vertex (<code>&Theta;(E)</code>), and reversing the finishing list takes <code>&Theta;(V)</code> .</li>
+            <li><b>Why not O(V &times; E):</b> DFS never re-scans all edges for every vertex; the sum of outgoing edges across all vertices is <code>E</code> .</li>
+            <li><b>Adjacency matrix:</b> Scanning a whole row of length <code>V</code> per vertex raises full-traversal time to <code>&Theta;(V&sup2;)</code> .</li>
+          </ul>
+        </div>
+        <div>
+          <ul>
+            <li><b>Auxiliary vs. Input space:</b> State map <code>O(V)</code>, call stack <code>O(V)</code> worst case (a single chain of length <code>V</code>), finishing list <code>O(V)</code> &rArr; <code>O(V)</code> auxiliary space; storing the graph itself takes <code>O(V + E)</code>.</li>
+            <li><b>Cycle detection:</b> The search stops on a back edge, but setup has already scanned all vertices and edges to include neighbour-only courses. Even a self-loop on the first vertex therefore costs &Theta;(V + E) overall.</li>
+            <li><b>Visualization history:</b> Storing 52 step snapshots uses <code>O(steps &times; V)</code> UI memory, separate from the algorithm's <code>O(V)</code> space.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13. Algorithm Comparison -->
+    <section class="slide" id="s-cmp" data-title="Algorithm Comparison" hidden>
+      <h2>Algorithm Comparison</h2>
+      <div class="cols">
+        <div class="scroll">
+          <h3>DFS vs. BFS</h3>
+          <table>
+            <thead><tr><th>Property</th><th>DFS</th><th>BFS</th></tr></thead>
+            <tbody>
+              <tr><td>Exploration strategy</td><td>Go deep first, then backtrack </td><td>Level by level (distance order) </td></tr>
+              <tr><td>Data structure</td><td>Call stack / explicit stack</td><td>FIFO Queue</td></tr>
+              <tr><td>Time / aux. space</td><td>&Theta;(V + E) / O(V)</td><td>&Theta;(V + E) / O(V)</td></tr>
+              <tr><td>Unweighted shortest path</td><td>No</td><td>Yes </td></tr>
+              <tr><td>Typical uses</td><td>Cycle detection, topological sort, mazes</td><td>Shortest hops, broadcast layers</td></tr>
+            </tbody>
+          </table>
+          <p class="muted"><b>Why plain BFS fails for topological sort:</b> BFS orders vertices by hop count from a start vertex, not by total prerequisite completion. A vertex at distance 1 from A can still depend on an unprocessed prerequisite elsewhere.</p>
+        </div>
+        <div class="scroll">
+          <h3>DFS Topological Sort vs. Kahn's Algorithm</h3>
+          <table>
+            <thead><tr><th>Property</th><th>DFS-Based</th><th>Kahn's Algorithm</th></tr></thead>
+            <tbody>
+              <tr><td>Core idea</td><td>Reverse finishing order </td><td>Remove vertices with in-degree 0 </td></tr>
+              <tr><td>Data structures</td><td>3-state map, stack/recursion, list</td><td>In-degree map, ready queue/list</td></tr>
+              <tr><td>Cycle detection</td><td>Edge to a GRAY vertex</td><td>Output has fewer than V vertices </td></tr>
+              <tr><td>Time / aux. space</td><td>&Theta;(V + E) / O(V)</td><td>O(V + E) / O(V) </td></tr>
+              <tr><td>Trade-off</td><td>Recursion depth up to V</td><td>Must precompute in-degrees</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14. Real-World Applications -->
+    <section class="slide" id="s-apps" data-title="Real-World Applications" hidden>
+      <h2>Real-World Applications</h2>
+      <div class="cols">
+        <div class="panel k">
+          <h3>Where DAG Ordering Applies</h3>
+          <ul>
+            <li><b>University course scheduling:</b> planning multi-semester study plans respecting prerequisites .</li>
+            <li><b>Software package &amp; build systems:</b> compiling source files and resolving library dependencies before linking.</li>
+            <li><b>Project task scheduling:</b> ordering tasks where earlier deliverables unlock downstream steps .</li>
+            <li><b>Data pipelines &amp; ML computation graphs:</b> running ETL stages and neural-network layers only after inputs are computed.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Verified Software Examples</h3>
+          <ul>
+            <li><b>Python Standard Library (<code>graphlib.TopologicalSorter</code>):</b> Introduced in Python 3.9, <code>TopologicalSorter</code> orders graph nodes so every predecessor comes before its successors and raises <code>CycleError</code> if a cycle exists . Its documentation describes a ready-node readiness model (<code>get_ready()</code> / <code>done()</code>), not DFS.</li>
+            <li><b>Apache Airflow DAGs:</b> Models data workflows as Directed Acyclic Graphs of tasks whose upstream/downstream dependencies determine execution order .</li>
+          </ul>
+          <p class="muted">Note: Neither official documentation source claims DFS is used internally; these exemplify the real-world dependency-ordering problem.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15. Interactive Self-Check Quiz -->
+    <section class="slide" id="s-quiz" data-title="Self-Check Quiz" hidden>
+      <h2>Interactive Self-Check Quiz</h2>
+      <div class="panel" id="quiz"></div>
+    </section>
+
+    <!-- 16. Conclusion -->
+    <section class="slide" id="s-end" data-title="Conclusion" hidden>
+      <h2>Conclusion</h2>
+      <div class="panel k">
+        <ul>
+          <li><b>Deep exploration &amp; backtracking:</b> DFS follows one branch as far as possible and backtracks via the call stack when a dead end is reached.</li>
+          <li><b>Three-state cycle detection:</b> Distinguishing WHITE, GRAY, and BLACK vertices catches directed cycles (back edges to GRAY) while safely skipping shared dependencies (BLACK).</li>
+          <li><b>Reversed finishing order:</b> Because every reachable dependant finishes before its prerequisite, reversing DFS finishing order produces a valid topological ordering for any finite DAG.</li>
+          <li><b>Practical impact:</b> Dependency resolution powers academic advising, build tools, workflow orchestrators, and modern Python libraries.</li>
+        </ul>
+      </div>
+      <div class="ctl">
+        <button type="button" data-go="s-refs">View Academic References</button>
+        <button type="button" class="s" data-go="s-lab">Return to Laboratory</button>
+      </div>
+    </section>
+
+    <!-- 17. Academic References -->
+    <section class="slide" id="s-refs" data-title="Academic References" hidden>
+      <h2>Academic References</h2>
+      <ol class="refs">
+        <li id="ref1">[1] B. N. Miller and D. L. Ranum, <i>Problem Solving with Algorithms and Data Structures Using Python</i>, 3rd ed. Runestone Academy. Ch. 3 &sect;3.3 (Stacks), Ch. 4 &sect;4.6 (Stack Frames), Ch. 7 &sect;7.15 General Depth-First Search, &sect;7.16 Depth-First Search Analysis, and &sect;7.17 Topological Sorting. <a href="https://runestone.academy/ns/books/published/pythonds3/index.html" target="_blank" rel="noopener">runestone.academy/ns/books/published/pythonds3/index.html</a></li>
+        <li id="ref2">[2] R. D. Necaise, <i>Data Structures and Algorithms Using Python</i>, &copy; 2023. Ch. 9 Stacks (&sect;9.1 The Stack ADT, &sect;9.5 Solving a Maze, &sect;9.6 Backtracking) and Ch. 12 Recursion. <a href="https://datastructures.necaise.org/" target="_blank" rel="noopener">datastructures.necaise.org</a></li>
+        <li id="ref3">[3] M. T. Goodrich, R. Tamassia, and M. H. Goldwasser, <i>Data Structures and Algorithms in Python</i>. Hoboken, NJ: John Wiley &amp; Sons, 2013. Ch. 4 &sect;4.3.1 Maximum Recursive Depth in Python (p. 168); Ch. 14 &sect;14.1&ndash;14.2 Graph ADT &amp; Representations (pp. 620&ndash;633), &sect;14.3.1 Depth-First Search (pp. 639&ndash;643), &sect;14.5 Directed Acyclic Graphs &amp; Topological Ordering (pp. 655&ndash;657).</li>
+        <li id="ref4">[4] Python Software Foundation, &ldquo;<code>graphlib</code> &mdash; Functionality to operate with graph-like structures,&rdquo; <i>The Python Standard Library Documentation</i>. <a href="https://docs.python.org/3/library/graphlib.html" target="_blank" rel="noopener">docs.python.org/3/library/graphlib.html</a></li>
+        <li id="ref5">[5] Apache Software Foundation, &ldquo;DAGs,&rdquo; <i>Apache Airflow Documentation</i>, Core Concepts. <a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html" target="_blank" rel="noopener">airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html</a></li>
+        <li id="ref6">[6] Python Software Foundation, &ldquo;<code>sys</code> &mdash; System-specific parameters and functions (<code>getrecursionlimit</code> / <code>setrecursionlimit</code>),&rdquo; <i>The Python Standard Library Documentation</i>. <a href="https://docs.python.org/3/library/sys.html" target="_blank" rel="noopener">docs.python.org/3/library/sys.html</a></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>
+    <div class="pb" id="bar"></div>
+    <span id="where"></span>
+    <div class="footer-nav" aria-label="Slide navigation">
+      <button class="ib" id="n-prev" type="button">Previous</button>
+      <button class="ib" id="n-next" type="button">Next</button>
+    </div>
+  </footer>
+
+  <script src="./script.js"></script>
+</body>
+</html>
